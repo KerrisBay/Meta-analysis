@@ -1,7 +1,6 @@
 ---
-title: "Bayesian model report"
+title: "Meta-analýza"
 subtitle: "Quarto + CmdStanR"
-
 ---
 
 ```{r}
@@ -55,9 +54,125 @@ draws_prior_plot <- draws_prior %>%
 
 ```
 
-#  Research question	What are we trying to estimate?
+# Zaklínadlo jménem meta-analýza
 
-#  Generative model	Assumptions, dependencies, DAG
+Jistě jste to už slyšeli. Udělej meta-analýzu. Nebo, podívej se, jestli k tomu existuje meta-analýza. Každý výzkum je bez meta-analýzy vlastně nevhěrohodný. Kdo nemá publikaci v meta-analýze, jako by nebyl. Ale co to vlastně je? A jak moc to zlepšuje věrohodnost výsledků? Nejlépe si vše ukázat na příkladu.
+
+# Příběh starodávných mincí
+
+Pánové, Karel, Franta, Lojza, Hynek a Vilda rádi sbírají starodávné mince a každý má ve své sbírce své oblíbené kousky. Všichni ale mají k dispozici několik jednotek až desítek Pražských grošů Václava IV, jejichž ražba probíhala několik desítek let a dá se říci, že patří mezi dostupné mince. Nás by přitom zajímala hmotnost těchto mincí v jejich sbírkách. Jenže, sběratelé o své mince pečují a rozhodně je nikomu nepůjčí do ruky, takže jednotnou metodu vážení použít nemůžeme. Navíc sběratelé ví, že jakoukoliv další manipulací se snižuje hodnota mincí, a proto nám ani na požádání nezváží své jednotlivé mince, ale dají nám svůj záznam o dřívějším vážení, který ovšem obsahuje jen výběrovou (souhrnnou) statistiku.
+
+## Souhrnná statistika
+
+Souhrny většinou obsahují průměr, směrodatnou odchylku, a počet kusů ze statistického vzorku, ze kterých byly zjištěny. Statistický vzorek a jeho populace patří mezi nejzáludnější části pro pochopení toho co počítáme, proč to počítáme a hlavně směru, kterým co počítáme.
+
+Jednoduchá část. Statistická populace a její vzorek se dají jednoduše představit, například jako 26 studentů ve třídě (populace), ze kterých bylo vybráno 5 studentů (vzorek). Někdy nám stačí ze vzorku odhadovat celou populaci, někdy to nestačí. Pokud bychom těmto 5-ti studentům změřili tělesnou výšku, pak můžeme tento odhad očekávat i v celé populaci za předokladu, že by se jednalo o reprezentativní vzorek. Pokud bychom 5-ti studentům oznámkovali test a snažili se tento odhad použít pro celou populaci, tak by zbytek studentů asi protestoval. Častokrát odhadujeme v opačném směru, tedy pokud bychom znali výšku všech 26-ti studentů, tak bychom mohli odhadnout průměrnou výšku libovolně velkého vzorku studentů z této populace. Dokonce i směrodatnou odchylku tohoto vzorku a její nejistotu.
+
+Složitá část. Názvosloví. Neexistuje je jen jeden průměr a jedna směrodatná odchylka, i když se tak často používají. Je třeba si uvědomit, že libovolná odhadovaná veličina může být vyjádřena průměrem a směrodatnou odchylkou. V našem světě to tak velmi často je. Průměrné platy (velmi nevhodný odhad), průměrná hmotnost slepičích vajec, směrodatná odchylka pipetovaných objemů. Jenže, odhad průměru také není přesný a jeho nejistotu můžeme vyjádřit např. směrodatnou odchylkou. To je potom směrodatná odchylka průměru, která se (nevím vůbec proč) nazývá standardní chyba průměru (SEM). Tím pádem ale jakýkoliv odhad směrodatné odchylky také není přesný a tato nejistota by také mohla být vyjádřena např. průměrem směrodatné odchylky plus/mínus její standardní chyba (SE). A tím, že jsou to vše jen odhady vzorků, tak musí existovat populační veličiny (populační průměry a směrodatné odchylky), které mají samozřejmě také své nejistoty, a to už jsme ve velmi zoufalé situaci co se týká toho jak vše nazývat.
+
+
+| Pojem                       | Význam                                                             | Příklad              |
+|:----------------------------|:-------------------------------------------------------------------|:---------------------|
+| **Populační parametr**      | Skutečná charakteristika populace                                  | $\mu, \sigma, \sigma^2$ |
+| **Výběrová statistika**     | Charakteristika vypočítaná ze vzorku                               | $\bar{x}, s, s^2$    |
+| **Bodový odhad**            | Konkrétní hodnota odhadnutého parametru                            | $\bar{x} = 5.2$      |
+| **Standardní chyba odhadu** | SD výběrového rozdělení odhadu                                     | $SE(\bar{x})$        |
+| **Interval nejistoty odhadu** | Rozmezí hodnot slučitelných s daty a zvoleným inferenčním postupem | 95% CI               |
+
+: Srovnání názvosloví základních statistických charakteristik {#tbl-nazvoslovi tbl-colwidths="\[20,30,22,28\]"}
+
+Učebnice často jako příklad udávají směr od populace k výběru, např. @fig-mu-x. 
+
+![Od populace k výběru. Vzorkování z populace je třeba chápat jako náhodný proces, a tím pádem získáme odhady, které se budou těm reálným, populačním pouze blížit.](img/mu_to_x.jpeg){#fig-mu-x}
+
+Jenže, skutečná populační hodnota je vlastně nedosažitelná. Proč? Už třeba jen z důvodu, že se mění v čase. I kdybychom nakrásně dnes změřili hmotnost všech mincí, tak zítra mohou vážit jinak. Nebo se naleznou nějaké další. Nebo naše váha, kterou měříme vykazuje také nějakou nejistotu. Nepropadejme však nihilismu. Lépe se na danou situaci podívat naopak. Vzorek máme k dispozici (skoro) vždy, měřící přístroj také. 
+
+Pak by nás měla zajímat ta vlastní struktura a proces jakým mohl daný vzorek vzniknout. A můžeme do každé části uvažovat jak nejistotu měření, tak nejistotu pocházející ze vzorkování. A to je směr zespodu nahoru neboli inference.
+
+## Inferenční statistika
+
+Prakticky se dá říct, že pokud máme reprezentativní vzorek z populace (stačí mi pár lžic z polévky, abych poznal, jestli je slaná), pak jsou populační odhady více nejisté než odhady jednotlivých vzorků. Proč? Protože, proces vzorkování je také nejistý. Nemůžeme vědět, kdy a jak se nám podařil vybrat právě tento vzorek. Představte si například, že někdo háže kostkou a hlásí čísla jaká mu padla, ale nevíte kolik stěn ta daná kostka má. Můžete spočítat průměr a  odchylku dat, která máte k dispozici a ty budou vždy přesnější než průměr a odchylka populace, kterou neznáte a dostáváte se k ní zespodu od vzorku. 
+
+Zpět ke sběratelům a jejich mincím.
+
+Mince nám nepůjčí, ani nám nedají hmotnosti jednotlivých mincí. Jediné co budeme mít k dispozici jsou souhrny jednotlivých sběratelů, viz @tbl-souhrn. 
+
+```{r}
+#| include: false
+
+df <- tibble(id = "Karel", x = rnorm(10, 3, 0.1)) %>% 
+  bind_rows(tibble(id = "Franta", x = rnorm(15, 2.9, 0.2)),
+            tibble(id = "Lojza", x = rnorm(17, 3.1, 0.15)),
+            tibble(id = "Hynek", x = rnorm(5, 3, 0.05)),
+            tibble(id = "Vilda", x = rnorm(12, 2.8, 0.3))
+  )
+
+df_wide <- df %>%
+  group_by(id) %>%
+  mutate(row_num = row_number()) %>%
+  ungroup() %>%
+  pivot_wider(
+    names_from = id,
+    values_from = x
+  ) %>%
+  select(-row_num)
+
+df_wide %>% 
+  gt(caption = "Hmotnosti jednotlivých mincí") %>% 
+  sub_missing(missing_text = "") %>% 
+  fmt_number(decimals = 2)
+
+df_summary <- df %>% 
+  group_by(id) %>% 
+  summarize(Průměr = mean(x),
+            SD = sd(x),
+            n = n())
+
+grand_mean <- df_summary %>% 
+  ungroup() %>% 
+  summarize(Pop_průměr = round(mean(Průměr), 1))
+
+grand_sd <- df_summary %>% 
+  ungroup() %>% 
+  summarize(Pop_sigma = round(mean(SD), 1))
+
+```
+
+
+```{r}
+#| label: tbl-souhrn
+#| tbl-cap: "Souhrnné výběrové statistiky hmotnosti mincí jednotlivých sběratelů."
+
+
+df_summary %>% 
+  gt() %>% 
+  fmt_number(columns = -n, decimals = 2) %>% 
+  cols_label(id = "Sběratel")
+  
+
+```
+
+Teď už vidíme, že se se populační hmotnosti sběratelských mincí budou nacházet v normálním rozdělení s populačním průměrem asi `r grand_mean` a populační odchylkou `r grand_sd` 
+
+
+```{r}
+#| include: false
+
+df <- tibble(x = rnorm(500, 3, 0.1))
+
+df %>% 
+  ggplot(aes(x)) +
+  stat_function(geom = "area", fun = function(x) dnorm(x, 3, 0.1),
+                color = NA, fill = "coral", alpha = 0.4, linewidth = 1.5) +
+  stat_function(geom = "line", fun = function(x) dnorm(x, 3, 0.1),
+                color = "coral1", alpha = 0.8, linewidth = 1.5)
+
+```
+
+
+
+
+# Generative model Assumptions, dependencies, DAG
 
 ```{mermaid}
 %%| fig-width: 6.5
@@ -90,11 +205,9 @@ flowchart LR
 
 ```
 
+# Stan implementation Stan code and explanation
 
-# Stan implementation	Stan code and explanation
-
-::: {.callout-note title="Stan code - click to display" appearance=minimal collapse=true}
-
+::: {.callout-note title="Stan code - click to display" appearance="minimal" collapse="true"}
 ```{r}
 #| label: stan-source
 #| echo: false
@@ -110,10 +223,9 @@ cat(
   sep = ""
 )
 ```
- 
 :::
- 
-# Prior 
+
+# Prior
 
 ## Prior predictive checks
 
@@ -167,7 +279,7 @@ tibble(
   knitr::kable()
 ```
 
-# Computational diagnostics	R-hat, ESS, divergences, BFMI
+# Computational diagnostics R-hat, ESS, divergences, BFMI
 
 ## Sampler diagnostics
 
@@ -177,10 +289,9 @@ tibble(
 fit$diagnostic_summary()
 ```
 
+# Posterior
 
-# Posterior 
-
-## Posterior predictive checks	Does the model reproduce relevant features?
+## Posterior predictive checks Does the model reproduce relevant features?
 
 ```{r}
 #| label: posterior-predictive-plot
@@ -207,11 +318,11 @@ fit$summary() |>
   knitr::kable(digits = 3)
 ```
 
-## Posterior analysis	Parameters, latent variables, predictions
+## Posterior analysis Parameters, latent variables, predictions
 
-# Model evaluation	Limitations, alternative structures, sensitivity
+# Model evaluation Limitations, alternative structures, sensitivity
 
-# Conclusions	What did we learn and what comes next?
+# Conclusions What did we learn and what comes next?
 
 # Provenance
 
@@ -238,4 +349,3 @@ provenance <- tibble(
 
 knitr::kable(provenance)
 ```
-
