@@ -1,0 +1,26 @@
+# Quarto
+/.quarto/
+**/*.quarto_ipynb
+
+# RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# Stan sampling output
+# Ignore CmdStan CSV output only if stored in dedicated directories
+fits/*/csv/
+fits/*/*/csv/
+
+# Sensitive data
+data/experimental/
+
+# Temporary files
+*.tmp
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
+
